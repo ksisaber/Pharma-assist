@@ -1,0 +1,28 @@
+{
+  "_avertissement": "Clients et ordonnances ENTIÈREMENT FICTIFS. Les dates sont relatives au jour de lancement (emise_il_y_a_jours) pour que la démo fonctionne quel que soit le jour.",
+  "clients": [
+    {
+      "id": "CLI-001",
+      "civilite": "Mme",
+      "nom": "Dubois",
+      "ordonnances": [
+        {"reference": "ORD-7781", "produits": ["P013"], "boites_max": 1, "emise_il_y_a_jours": 2, "validite_jours": 90},
+        {"reference": "ORD-7702", "produits": ["P014"], "boites_max": 3, "emise_il_y_a_jours": 40, "validite_jours": 365}
+      ]
+    },
+    {
+      "id": "CLI-002",
+      "civilite": "M.",
+      "nom": "Lefebvre",
+      "ordonnances": [
+        {"reference": "ORD-6120", "produits": ["P015"], "boites_max": 3, "emise_il_y_a_jours": 400, "validite_jours": 365}
+      ]
+    },
+    {
+      "id": "CLI-003",
+      "civilite": "Mme",
+      "nom": "Moreau",
+      "ordonnances": []
+    }
+  ]
+}

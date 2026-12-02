@@ -1,0 +1,16 @@
+{
+  "_avertissement": "Pharmacies et adresses ENTIÈREMENT FICTIVES. Rotation fictive : une pharmacie assure la garde pendant une semaine entière (du lundi au dimanche), dans l'ordre de la liste, selon le numéro de semaine ISO.",
+  "secteur": "Lille centre (fictif)",
+  "horaires_garde": {
+    "semaine": "de 20h00 à 8h30 le lendemain",
+    "dimanche_et_feries": "de 9h00 à 20h00, puis de 20h00 à 8h30 le lendemain"
+  },
+  "pharmacies": [
+    {"nom": "Pharmacie du Beffroi", "adresse": "12 rue de l'Exemple, Lille", "telephone": "03 00 00 00 01"},
+    {"nom": "Pharmacie des Remparts", "adresse": "4 boulevard Imaginaire, Lille", "telephone": "03 00 00 00 02"},
+    {"nom": "Pharmacie de la Citadelle", "adresse": "27 avenue Fictive, Lille", "telephone": "03 00 00 00 03"},
+    {"nom": "Pharmacie du Vieux-Port", "adresse": "8 quai des Essais, Lille", "telephone": "03 00 00 00 04"},
+    {"nom": "Pharmacie Saint-Exemple", "adresse": "51 rue du Prototype, Lille", "telephone": "03 00 00 00 05"},
+    {"nom": "Pharmacie des Tilleuls", "adresse": "3 place de la Maquette, Lille", "telephone": "03 00 00 00 06"}
+  ]
+}
