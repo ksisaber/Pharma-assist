@@ -1,0 +1,24 @@
+# Secrets : la clé API reste en local (voir .env.example)
+.env
+.env.*
+!.env.example
+
+# Environnements et caches
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+
+# Générés à l'exécution
+etat/
+index_faiss/
+journal/*.jsonl
+journal/*.csv
+journal/*.md
+# ... sauf les résultats des tests réels, gardés comme preuves
+!journal/compte_rendu_tests.md
+!journal/evaluation.md
+
+# Outils locaux
+.vscode/
+.idea/

@@ -1,0 +1,13 @@
+# Versions avec lesquelles le projet a été testé (Python 3.13)
+crewai>=1.15            # agents, hooks, MCP (crewai.mcp)
+mcp>=1.30               # serveur MCP de la pharmacie (FastMCP)
+python-dotenv>=1.2
+faiss-cpu>=1.16
+numpy>=2.0
+openai>=2.0             # embeddings NVIDIA (API compatible OpenAI)
+pytest>=9.0
+# Interface web (serveur_web.py)
+starlette>=1.0
+uvicorn>=0.30
+sse-starlette>=3.0
+httpx>=0.28             # client de test de Starlette
