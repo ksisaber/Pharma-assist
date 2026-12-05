@@ -8,6 +8,7 @@ const LIENS = [
   { href: "/demo", libelle: "Démo en direct" },
   { href: "/evaluation", libelle: "Évaluation" },
   { href: "/journal", libelle: "Journal" },
+  { href: "/stock", libelle: "Stock" },
 ];
 
 export default function Navigation() {
