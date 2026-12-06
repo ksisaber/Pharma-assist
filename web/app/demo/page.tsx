@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { envoyerJSON, envoyerMessage, lireJSON } from "@/lib/api";
-import type { Client, Evenement, Produit, Reservation, Resultat } from "@/lib/types";
+import type { Client, Evenement, Notification, Produit, Reservation, Resultat } from "@/lib/types";
 
 // Messages du déroulé de DEMO.md, proposés selon le client choisi
 const SUGGESTIONS: Record<string, string[]> = {
@@ -64,6 +64,11 @@ export default function Demo() {
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [produits, setProduits] = useState<Produit[]>([]);
   const [erreurApi, setErreurApi] = useState<string | null>(null);
+  const [avis, setAvis] = useState<string | null>(null);
+  // Validation « sur place » : fenêtre ici, le client attend. « Différée » : demande DEM-… et notification plus tard.
+  const [modeValidation, setModeValidation] = useState<"immediate" | "differee">("immediate");
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const minuteurAvis = useRef<ReturnType<typeof setTimeout>>(undefined);
   const fil = useRef<HTMLDivElement>(null);
   const finCoulisses = useRef<HTMLDivElement>(null);
   const lignesRecues = useRef<LigneCoulisse[]>([]);   // copie synchrone des coulisses (pour la validation)
@@ -91,6 +96,34 @@ export default function Demo() {
     rafraichir(client);
   }, [client, rafraichir]);
 
+  // Notifications du client : relues toutes les 4 secondes (décisions du pharmacien en validation différée)
+  useEffect(() => {
+    let actif = true;
+    const lire = () =>
+      lireJSON<Notification[]>(`/api/notifications?client=${client}`)
+        .then((n) => {
+          if (!actif) return;
+          setNotifications((avant) => {
+            if (n.some((x) => !x.lue && !avant.some((a) => a.id === x.id))) rafraichir(client);  // réservations à jour
+            return n;
+          });
+        })
+        .catch(() => null);
+    lire();
+    const minuteur = setInterval(lire, 4000);
+    return () => {
+      actif = false;
+      clearInterval(minuteur);
+    };
+  }, [client, rafraichir]);
+
+  async function marquerLues() {
+    await envoyerJSON("/api/notifications/lues", { client }).catch(() => null);
+    setNotifications((n) => n.map((x) => ({ ...x, lue: true })));
+  }
+
+  const nonLues = notifications.filter((n) => !n.lue);
+
   useEffect(() => {
     fil.current?.scrollTo({ top: fil.current.scrollHeight, behavior: "smooth" });
   }, [bulles, enCours]);
@@ -99,24 +132,46 @@ export default function Demo() {
     finCoulisses.current?.scrollIntoView({ block: "nearest" });
   }, [coulisses]);
 
-  async function changerConversation(nouveauClient: string, nouveauMode: typeof mode) {
-    if (enCours) return;
-    await envoyerJSON("/api/conversation/nouvelle", { client: nouveauClient, mode: nouveauMode }).catch(() => null);
-    setClient(nouveauClient);
-    setMode(nouveauMode);
+  /** Message de confirmation affiché quelques secondes sous la barre d'outils. */
+  function annoncer(texte: string) {
+    setAvis(texte);
+    clearTimeout(minuteurAvis.current);
+    minuteurAvis.current = setTimeout(() => setAvis(null), 4000);
+  }
+
+  function viderAffichage() {
+    lignesRecues.current = [];
     setBulles([]);
     setCoulisses([]);
+  }
+
+  async function changerConversation(nouveauClient: string, nouveauMode: typeof mode) {
+    if (enCours) return;
+    try {
+      // Côté serveur : l'assistant de ce client et de ce mode oublie les échanges précédents
+      await envoyerJSON("/api/conversation/nouvelle", { client: nouveauClient, mode: nouveauMode });
+      setErreurApi(null);
+    } catch (e) {
+      setErreurApi(`Nouvelle conversation impossible : ${(e as Error).message}`);
+      return;
+    }
+    setClient(nouveauClient);
+    setMode(nouveauMode);
+    viderAffichage();
+    const nom = clients.find((c) => c.id === nouveauClient);
+    annoncer(`Nouvelle conversation${nom ? ` avec ${nom.civilite} ${nom.nom}` : ""} (mode ${nouveauMode === "route" ? "routé" : "hiérarchique"}) : l'assistant a oublié les échanges précédents.`);
   }
 
   async function reinitialiser() {
     if (enCours) return;
     try {
       await envoyerJSON("/api/reinitialiser", {});
-      setBulles([]);
-      setCoulisses([]);
+      setErreurApi(null);
+      viderAffichage();
       rafraichir(client);
+      annoncer("Pharmacie réinitialisée : stock d'origine, aucune réservation, conversations effacées.");
     } catch (e) {
-      setErreurApi((e as Error).message);
+      setErreurApi(`Réinitialisation impossible : ${(e as Error).message}`);
     }
   }
 
@@ -147,7 +202,7 @@ export default function Demo() {
     setCoulisses([]);
     setBulles((b) => [...b, { auteur: "client", texte: message }]);
     try {
-      await envoyerMessage({ client, mode, message }, surEvenement);
+      await envoyerMessage({ client, mode, message, validation: modeValidation }, surEvenement);
     } catch (e) {
       setBulles((b) => [...b, { auteur: "erreur", texte: (e as Error).message }]);
     } finally {
@@ -200,15 +255,56 @@ export default function Demo() {
               </button>
             ))}
           </div>
+          <div className="segment" role="radiogroup" aria-label="Validation du pharmacien">
+            {(["immediate", "differee"] as const).map((v) => (
+              <button
+                key={v}
+                className={modeValidation === v ? "actif" : ""}
+                onClick={() => setModeValidation(v)}
+                disabled={enCours}
+                title={v === "immediate" ? "Le pharmacien valide ici, le client attend" : "Le client n'attend pas : demande DEM-… validée sur la page Pharmacien"}
+              >
+                {v === "immediate" ? "Validation sur place" : "Validation différée"}
+              </button>
+            ))}
+          </div>
           <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
-            <button className="bouton petit" onClick={() => changerConversation(client, mode)} disabled={enCours}>
+            <button
+              className="bouton petit"
+              onClick={() => changerConversation(client, mode)}
+              disabled={enCours}
+              title={enCours ? "Attendez la fin du message en cours" : "Efface le chat et la mémoire de l'assistant"}
+            >
               Nouvelle conversation
             </button>
-            <button className="bouton petit" onClick={reinitialiser} disabled={enCours} title="Stock et réservations d'origine">
+            <button
+              className="bouton petit"
+              onClick={reinitialiser}
+              disabled={enCours}
+              title={enCours ? "Attendez la fin du message en cours" : "Stock et réservations d'origine"}
+            >
               Réinitialiser la pharmacie
             </button>
           </div>
         </div>
+        {avis && (
+          <div className="alerte-boite" role="status" style={{ marginTop: 12, borderColor: "var(--accent)", background: "var(--accent-doux)" }}>
+            ✓ {avis}
+          </div>
+        )}
+        {nonLues.map((n) => (
+          <div
+            key={n.id}
+            className={`alerte-boite ${n.texte.includes("est validée") ? "" : "erreur"}`}
+            role="alert"
+            style={{ marginTop: 12, ...(n.texte.includes("est validée") ? { borderColor: "var(--accent)", background: "var(--accent-doux)" } : {}) }}
+          >
+            🔔 <strong>Notification de la pharmacie</strong> · {n.texte}
+          </div>
+        ))}
+        {nonLues.length > 0 && (
+          <button className="bouton petit" style={{ marginTop: 8 }} onClick={marquerLues}>Marquer comme lu</button>
+        )}
       </section>
 
       <div className="demo">

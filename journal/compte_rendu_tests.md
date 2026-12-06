@@ -178,7 +178,7 @@ décision, et l'absence de réponse vaut refus.
 
 ## 7. À vérifier soi-même avant la démo
 
-1. Depuis la racine du dépôt du cours, venv activé : `python -m pytest <projet>\tests -q` → **122 passed**.
+1. Depuis la racine du dépôt du cours, venv activé : `python -m pytest <projet>\tests -q` → **135 passed**.
 2. `python <projet>\indexer_documents.py` : les **deux** index construits.
 3. `python <projet>\rejouer_demo.py` la veille, puis **un seul** lancement le jour même (« 24/24 vérifications
    OK »). **Ne pas lancer de banc complet le jour de la démo** : le quota gratuit sature (429).
@@ -204,3 +204,23 @@ Relecture du code et nouvelle exécution complète des tests : **122 passed** (1
 Limite à annoncer pour l'interface web : la connexion est simulée (le navigateur choisit le client), et le
 client comme le pharmacien utilisent la même page. Dans un vrai service : authentification du client et
 écran de validation séparé, réservé au pharmacien.
+
+## 9. Validation différée et notifications (6 décembre)
+
+Problème : en validation sur place, le client attend le pharmacien (jusqu'à 5 minutes, puis refus).
+Solution : la réservation ou l'annulation devient une demande `DEM-…` ; le client a sa réponse aussitôt et
+reçoit une notification dans l'interface quand le pharmacien a décidé (page Pharmacien).
+
+| Essai réel (Mme Moreau, routé, validation différée) | Résultat |
+|---|---|
+| « Réservez-moi 2 boîtes de vitamine C » | Aucune attente du pharmacien. `DEM-1001` créée ; 1er jet du rédacteur rejeté par le garde-fou (demande non citée), 2e jet : « demande DEM-1001 transmise au pharmacien… rien n'est réservé ni refusé ». 10 appels, 21 397 tokens, 82 s. |
+| Validation sur la page Pharmacien | Règles revérifiées, `RES-1001` créée, notification affichée chez le client en moins de 5 s. |
+
+Garanties : aucun outil d'écriture n'est exécuté tant que le pharmacien n'a pas décidé ; les contrôles
+d'intention et de quantité restent avant la création de la demande ; une seule demande par message ; une
+décision n'est prise qu'une fois ; les règles sont revérifiées à la décision ; la notification est écrite
+par le code. 12 tests (`tests/test_validation_differee.py`) : **135 passed**.
+
+Limite : le rédacteur ne connaît pas la référence `DEM-` avant le garde-fou, d'où une nouvelle tentative
+(environ un appel de plus) à chaque demande différée.
+

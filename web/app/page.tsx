@@ -73,7 +73,7 @@ export default function Presentation() {
           ["5", "agents spécialisés"],
           ["7", "outils MCP"],
           ["3", "couches de garde-fous"],
-          ["117", "tests automatisés"],
+          ["135", "tests automatisés"],
           ["13/13", "scénarios conformes dans chaque mode"],
         ].map(([valeur, legende]) => (
           <div className="carte" key={legende}>

@@ -53,3 +53,12 @@ export type LigneCout = {
   horodatage: string; mode: string; message_court: string; agents_sollicites: string; appels_llm: string;
   tokens_entree: string; tokens_sortie: string; tokens_total: string; duree_s: string; garde_fous: string;
 };
+
+// Validation différée : demandes en attente du pharmacien et notifications du client
+export type Demande = {
+  reference: string; client_id: string; client: string; action: "reserver" | "annuler";
+  statut: "en_attente" | "validee" | "refusee" | "impossible"; creee_le: string; decidee_le?: string;
+  motif?: string; resultat?: string; detail: string[];
+};
+
+export type Notification = { id: number; client_id: string; reference: string; texte: string; creee_le: string; lue: boolean };

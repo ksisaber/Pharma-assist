@@ -78,16 +78,16 @@ p { margin: 0 0 0.8em; }
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--bord);
 }
-.entete .conteneur { display: flex; align-items: center; gap: 24px; height: 60px; }
+.entete .conteneur { display: flex; align-items: center; gap: 16px; height: 60px; }
 .marque { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--texte); }
 .marque:hover { text-decoration: none; }
 .marque-logo {
   width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
   background: var(--accent); color: #fff; font-weight: 800; font-size: 18px;
 }
-.nav { display: flex; gap: 4px; flex-wrap: wrap; }
+.nav { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .nav a {
-  color: var(--texte-2); padding: 6px 12px; border-radius: 8px; font-size: 0.93rem; font-weight: 500;
+  color: var(--texte-2); padding: 6px 10px; border-radius: 8px; font-size: 0.92rem; font-weight: 500; white-space: nowrap;
 }
 .nav a:hover { background: var(--surface-2); text-decoration: none; color: var(--texte); }
 .nav a.actif { background: var(--accent-doux); color: var(--accent-fort); }

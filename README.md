@@ -21,11 +21,11 @@ Toutes les données (produits, clients, ordonnances, pharmacies, adresses, prix)
 |---|---|---|
 | Équipe CrewAI ≥ 3 agents aux rôles distincts | 5 agents : accueil, documentaliste, référent stock, préparateur, rédacteur (+ manager en mode hiérarchique) | `equipe.py` |
 | ≥ 1 outil développé par le groupe ou serveur MCP | **Serveur MCP maison** (7 outils) + outil RAG `@tool` | `serveur_pharmacie_mcp.py`, `pharmacie.py`, `outils_crew.py` |
-| RAG FAISS sur un corpus du groupe | 9 documents rédigés par le groupe, 51 morceaux, index NVIDIA + index local de secours | `documents/`, `rag.py` |
+| RAG FAISS sur un corpus du groupe | 10 documents rédigés par le groupe, 56 morceaux, index NVIDIA + index local de secours | `documents/`, `rag.py` |
 | ≥ 1 garde-fou + validation humaine | 3 couches de garde-fous (une quinzaine de protections) ; validation du pharmacien par hook `@before_tool_call` | `garde_fous.py`, `equipe.py` |
 | Données exclusivement fictives | Catalogue, clients, ordonnances, gardes : fictifs et signalés comme tels | `donnees/` |
 | Démonstration en direct | Scénario minuté avec plan B, **interface web** (Next.js) avec coulisses en direct | `DEMO.md`, `web/` |
-| Tests | 122 tests hors ligne (LLM simulé) + banc réel de 13 scénarios × 2 modes : 13/13 et 13/13 | `tests/`, `evaluer.py` |
+| Tests | 135 tests hors ligne (LLM simulé) + banc réel de 13 scénarios × 2 modes : 13/13 et 13/13 | `tests/`, `evaluer.py` |
 
 ---
 
@@ -126,7 +126,7 @@ cp .env.example .env                        # puis y mettre sa clé NVIDIA_API_K
 # 1. Construire les index FAISS (NVIDIA + secours local) — à faire avant la démo
 python indexer_documents.py
 
-# 2. Vérifier que tout fonctionne SANS clé API (122 tests, ~45 s)
+# 2. Vérifier que tout fonctionne SANS clé API (135 tests, ~80 s)
 python -m pytest tests -q
 
 # 3. Le chat en terminal
@@ -153,13 +153,20 @@ cd web && npm install && npm run dev        # interface sur http://localhost:300
 | Page | Contenu |
 |---|---|
 | Présentation | Architecture, agents, outils MCP, garde-fous, chiffres réels du banc |
-| Démo en direct | Chat par client fictif, mode routé ou hiérarchique, **coulisses en temps réel** (triage, routage, outils, garde-fous), **validation du pharmacien dans une fenêtre**, réservations et stock |
+| Démo en direct | Chat par client fictif, mode routé ou hiérarchique, validation sur place ou différée (notifications), **coulisses en temps réel** (triage, routage, outils, garde-fous), **validation du pharmacien dans une fenêtre**, réservations et stock |
 | Évaluation | Les 13 scénarios des deux modes (tokens, appels, durées), lus dans `journal/evaluation.md` |
+| Pharmacien | Demandes en attente (validation différée) : valider ou refuser, avec motif transmis au client |
 | Journal | Audit et coûts, rafraîchis toutes les 5 secondes |
 
 L'interface ne contient aucune règle : elle affiche ce que renvoie `serveur_web.py`, qui appelle le même
 `pharmassist.py` que le terminal. La validation humaine reste dans le hook `@before_tool_call` : le serveur
 attend la réponse du navigateur (refus par défaut après 5 minutes ou si la page est fermée).
+
+**Validation différée** (sélecteur « Validation sur place / différée » de la démo) : le client n'attend plus
+le pharmacien. Le hook crée une demande `DEM-…` au lieu d'exécuter l'outil, et le garde-fou de sortie impose
+de l'annoncer comme « en attente » (jamais « réservé »). Le pharmacien décide sur la page **Pharmacien** ; les
+règles de `pharmacie.py` sont revérifiées à ce moment-là. Le client reçoit alors une **notification dans
+l'interface**, écrite par le code à partir du résultat réel (`pharmacie.decider_demande`).
 
 Comptes fictifs : `CLI-001` Mme Dubois (ordonnances valides : amoxicilline, amlodipine),
 `CLI-002` M. Lefebvre (ordonnance de metformine **expirée**), `CLI-003` Mme Moreau (aucune ordonnance).
@@ -186,8 +193,8 @@ Outils sans LLM : `python pharmacie.py` (règles métier), `python rag.py` (rech
 | `serveur_web.py` | API web (Starlette) : flux SSE des coulisses, validation du pharmacien depuis le navigateur |
 | `web/` | Interface Next.js (présentation, démo en direct, évaluation, journal) |
 | `donnees/` | Catalogue (18 produits), clients et ordonnances, planning de garde — fictifs |
-| `documents/` | Corpus du RAG : 9 documents de la pharmacie — fictifs |
-| `tests/` | 122 tests, dont les bouts en bout et l'API web avec un LLM simulé (`llm_simule.py`) |
+| `documents/` | Corpus du RAG : 10 documents de la pharmacie — fictifs |
+| `tests/` | 135 tests, dont les bouts en bout et l'API web avec un LLM simulé (`llm_simule.py`) |
 | `DEMO.md` | Scénario de la démonstration en direct |
 | `journal/compte_rendu_tests.md` | Compte rendu des tests avec le vrai modèle : pannes, corrections, chiffres |
 

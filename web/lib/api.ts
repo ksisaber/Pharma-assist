@@ -30,7 +30,7 @@ export async function envoyerJSON<T>(chemin: string, corps: unknown): Promise<T>
 
 /** Envoie un message et lit le flux SSE des « coulisses » jusqu'à l'événement de fin. */
 export async function envoyerMessage(
-  corps: { client: string; mode: string; message: string },
+  corps: { client: string; mode: string; message: string; validation?: "immediate" | "differee" },
   surEvenement: (evenement: Evenement) => void,
   signal?: AbortSignal,
 ): Promise<void> {
