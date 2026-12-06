@@ -15,6 +15,7 @@ import rag
     ("Faites-vous la vaccination contre la grippe ?", "services_pharmacie.md"),
     ("Quels sont vos horaires d'ouverture le samedi ?", "horaires_acces_contact.md"),
     ("Combien de boîtes de paracétamol sans ordonnance ?", "ordonnances_delivrance.md"),
+    ("Comment fonctionne la carte de fidélité ?", "programme_fidelite.md"),
 ])
 def test_rag_local_retrouve_le_bon_document(question, document):
     sources = [r["source"] for r in rag.rechercher(question, k=3)]
