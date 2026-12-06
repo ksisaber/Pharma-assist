@@ -225,12 +225,14 @@ def sources_inconnues(texte):
     return sorted(set(citees) - DOCUMENTS_PHARMACIE)
 
 
-def creer_garde_fou_sortie(etat_tour, client_id, noms_autres_clients, references_client):
+def creer_garde_fou_sortie(etat_tour, client_id, noms_autres_clients, references_client,
+                           references_demandes=lambda: set()):
     """Fabrique le garde-fou CrewAI de la réponse finale pour le tour en cours.
 
     etat_tour : dictionnaire rempli par les hooks pendant le tour
         reservations_reussies, annulations_reussies : références réellement obtenues des outils
     references_client() : renvoie les références de réservation existantes du client.
+    references_demandes() : références des demandes DEM-… du client (validation différée).
     """
     noms_interdits = [_sans_accents(n) for n in noms_autres_clients]
 
@@ -255,6 +257,19 @@ def creer_garde_fou_sortie(etat_tour, client_id, noms_autres_clients, references
                 any(re.search(m, t) for m in MOTIFS_ANNULATION_ANNONCEE):
             probleme = ("La réponse annonce une annulation, alors qu'aucune annulation n'a été "
                         "effectuée par l'outil pendant ce tour. Corrige la réponse.")
+
+        if not probleme:
+            # Validation différée : la demande DEM-… doit être annoncée telle qu'elle est (en attente)
+            transmises = etat_tour.get("demandes_transmises", [])
+            oubliees = [r for r in transmises if r not in texte]
+            inventees = set(re.findall(r"DEM-\d+", texte)) - set(transmises) - set(references_demandes())
+            if oubliees:
+                probleme = (f"La demande {', '.join(oubliees)} a été transmise au pharmacien, qui décidera plus tard. "
+                            "Écris cette référence et dis que la demande est en attente de sa validation : rien "
+                            "n'est réservé ni refusé pour l'instant, et le client sera notifié de la décision.")
+            elif inventees:
+                probleme = (f"La réponse cite des demandes qui n'existent pas pour ce client : {sorted(inventees)}. "
+                            "Ne les écris pas.")
 
         if not probleme:
             inconnues = set(re.findall(r"RES-\d+", texte)) - set(references_client())

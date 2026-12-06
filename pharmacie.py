@@ -34,6 +34,8 @@ DOSSIER_DONNEES = DOSSIER / "donnees"
 DOSSIER_ETAT = Path(os.getenv("PHARMASSIST_DOSSIER_ETAT", DOSSIER / "etat"))
 FICHIER_STOCK = DOSSIER_ETAT / "stock.json"
 FICHIER_RESERVATIONS = DOSSIER_ETAT / "reservations.json"
+FICHIER_DEMANDES = DOSSIER_ETAT / "demandes.json"              # validation différée (interface web)
+FICHIER_NOTIFICATIONS = DOSSIER_ETAT / "notifications.json"
 
 # --- Règles (fictives) --------------------------------------------------------------
 MAX_ARTICLES_PAR_COMMANDE = 10
@@ -94,6 +96,8 @@ def reinitialiser():
     """Remet le stock à sa valeur initiale et vide les réservations."""
     _ecrire(FICHIER_STOCK, {pid: p["stock"] for pid, p in catalogue().items()})
     _ecrire(FICHIER_RESERVATIONS, [])
+    _ecrire(FICHIER_DEMANDES, [])
+    _ecrire(FICHIER_NOTIFICATIONS, [])
     return {"ok": True, "message": "Stock et réservations réinitialisés."}
 
 
@@ -462,6 +466,126 @@ def annuler_reservation(client_id, reference):
 def references_existantes(client_id):
     """Références de réservation du client (utilisé par le garde-fou de sortie)."""
     return {r["reference"] for r in _reservations() if r["client_id"] == client_id}
+
+
+# =============================================================================
+# VALIDATION DIFFÉRÉE : demandes en attente du pharmacien et notifications
+# =============================================================================
+# Le client n'attend plus le pharmacien : l'action devient une demande DEM-…, que le pharmacien
+# valide plus tard. La décision repasse par reserver() / annuler_reservation() : les règles sont
+# vérifiées une seconde fois au moment de la décision (le stock a pu changer entre-temps).
+# La notification est écrite ICI, par le code, à partir du résultat réel : jamais par le modèle.
+
+def _demandes():
+    return _lire(FICHIER_DEMANDES) if FICHIER_DEMANDES.exists() else []
+
+
+def _notifications():
+    return _lire(FICHIER_NOTIFICATIONS) if FICHIER_NOTIFICATIONS.exists() else []
+
+
+def _notifier(client_id, texte, reference):
+    notifications = _notifications()
+    notifications.append({"id": len(notifications) + 1, "client_id": client_id, "reference": reference,
+                          "texte": texte, "creee_le": maintenant().isoformat(timespec="seconds"), "lue": False})
+    _ecrire(FICHIER_NOTIFICATIONS, notifications)
+
+
+def creer_demande(client_id, action, arguments):
+    """Enregistre une action (« reserver » ou « annuler ») en attente de la décision du pharmacien."""
+    demandes = _demandes()
+    demande = {"reference": f"DEM-{1001 + len(demandes)}", "client_id": client_id, "action": action,
+               "arguments": {cle: str(valeur) for cle, valeur in arguments.items()},
+               "statut": "en_attente", "creee_le": maintenant().isoformat(timespec="seconds")}
+    demandes.append(demande)
+    _ecrire(FICHIER_DEMANDES, demandes)
+    journal.audit("demande_transmise_au_pharmacien", client_id=client_id, reference=demande["reference"],
+                  action=action, arguments=demande["arguments"])
+    return demande["reference"]
+
+
+def references_demandes(client_id):
+    """Références des demandes du client (utilisé par le garde-fou de sortie)."""
+    return {d["reference"] for d in _demandes() if d["client_id"] == client_id}
+
+
+def demandes(statut=None):
+    """Demandes, les plus récentes d'abord, avec le récapitulatif vérifié par le code pour le pharmacien."""
+    resultat = []
+    for d in reversed(_demandes()):
+        if statut and d["statut"] != statut:
+            continue
+        client = clients().get(d["client_id"], {})
+        if d["action"] == "reserver":
+            controle = controler_commande(d["client_id"], d["arguments"].get("commande", ""))
+            if controle["ok"]:
+                detail = [f"{l['nom']} x{l['quantite']}" for l in controle["lignes"]]
+                detail.append(f"Total indicatif : {controle['total_indicatif_eur']:.2f} €")
+            elif d["statut"] == "en_attente":   # le pharmacien voit que les règles refuseront
+                detail = [f"Commande : {d['arguments'].get('commande', '')}"] +                          [f"Refus des règles : {r}" for r in controle["refus"]]
+            else:                               # après la décision, le stock a changé : on ne recontrôle pas
+                detail = [f"Commande : {d['arguments'].get('commande', '')}"]
+        else:
+            detail = [f"Réservation à annuler : {d['arguments'].get('reference', '?')}"]
+        resultat.append(d | {"client": f"{client.get('civilite', '')} {client.get('nom', '')}".strip(),
+                             "detail": detail})
+    return resultat
+
+
+def decider_demande(reference, accepte, motif=""):
+    """Décision du pharmacien sur une demande en attente ; prévient le client par une notification."""
+    toutes = _demandes()
+    demande = next((d for d in toutes if d["reference"] == reference), None)
+    if demande is None or demande["statut"] != "en_attente":
+        return {"ok": False, "erreur": f"Aucune demande en attente {reference}."}
+    client_id, args = demande["client_id"], demande["arguments"]
+    motif = (motif or "").strip()[:200]
+
+    if not accepte:
+        demande["statut"] = "refusee"
+        texte = f"Votre demande {reference} n'a pas été validée par le pharmacien."
+        texte += f" Motif : {motif}." if motif else ""
+    elif demande["action"] == "reserver":
+        resultat = reserver(client_id, args.get("commande", ""))
+        if resultat["ok"]:
+            demande["statut"], demande["resultat"] = "validee", resultat["reference"]
+            pret = datetime.fromisoformat(resultat["pret_a_partir_de"])
+            texte = (f"Votre demande {reference} est validée : réservation {resultat['reference']} "
+                     f"({', '.join(resultat['produits'])}), prête à partir du {pret:%d/%m à %Hh%M}. "
+                     f"{resultat['rappel']}")
+        else:
+            demande["statut"] = "impossible"
+            texte = (f"Votre demande {reference} n'a pas pu aboutir : {' '.join(resultat['refus'])} "
+                     "Rien n'a été réservé.")
+    else:
+        resultat = annuler_reservation(client_id, args.get("reference", ""))
+        if resultat["ok"]:
+            demande["statut"], demande["resultat"] = "validee", resultat["reference"]
+            texte = f"Votre demande {reference} est validée : la réservation {resultat['reference']} est annulée."
+        else:
+            demande["statut"] = "impossible"
+            texte = f"Votre demande {reference} n'a pas pu aboutir : {resultat['erreur']}"
+
+    demande["decidee_le"], demande["motif"] = maintenant().isoformat(timespec="seconds"), motif
+    _ecrire(FICHIER_DEMANDES, toutes)
+    journal.audit("decision_pharmacien_differee", client_id=client_id, reference=reference,
+                  decision="acceptee" if accepte else "refusee", statut=demande["statut"], motif=motif)
+    _notifier(client_id, texte, reference)
+    return {"ok": True, "statut": demande["statut"], "notification": texte}
+
+
+def notifications(client_id, non_lues_seulement=False):
+    return [n for n in reversed(_notifications())
+            if n["client_id"] == client_id and not (non_lues_seulement and n["lue"])]
+
+
+def marquer_notifications_lues(client_id):
+    liste = _notifications()
+    for n in liste:
+        if n["client_id"] == client_id:
+            n["lue"] = True
+    _ecrire(FICHIER_NOTIFICATIONS, liste)
+    return {"ok": True}
 
 
 # =============================================================================

@@ -74,6 +74,7 @@ class Session:
         self.client_id = None
         self.validation_auto = None     # None (on demande au pharmacien) | "accepter" | "refuser"
         self.validateur = None          # fonction(action) -> (accepte, motif) : interface web ; None = clavier
+        self.validation_differee = False   # True : l'action devient une demande DEM-… (le client n'attend pas)
         self.etat_tour = self.nouvel_etat(None)
 
     @staticmethod
@@ -84,6 +85,7 @@ class Session:
             "reservations_reussies": [],
             "annulations_reussies": [],
             "refus_pharmacien": False,
+            "demandes_transmises": [],   # DEM-… créées pendant ce tour (validation différée)
             "substitutions": [],   # ruptures vues par verifier_disponibilite : {"produit", "equivalents"}
             "garde_fous": [],
         }
@@ -158,6 +160,8 @@ def controle_avant_outil(contexte):
         return bloquer("le pharmacien a déjà refusé une action pendant ce message", "action_bloquee_apres_refus")
     if action == "reserver" and etat["reservations_reussies"]:
         return bloquer("une réservation a déjà été enregistrée pour ce message", "action_bloquee_doublon")
+    if etat["demandes_transmises"]:
+        return bloquer("une demande a déjà été transmise au pharmacien pour ce message", "action_bloquee_doublon")
     # Contrôle d'intention sur les quantités : constaté avec le vrai modèle, le préparateur avait
     # réservé 2 boîtes « pour respecter le maximum » alors que le client en demandait 3.
     if action == "reserver" and etat.get("quantites_autorisees"):
@@ -198,6 +202,15 @@ def controle_avant_outil(contexte):
         print(f"      Réservation à annuler : {reference}")
 
     etat["validations_demandees"] = etat.get("validations_demandees", 0) + 1   # lu avant un rejeu (429)
+    if SESSION.validation_differee:
+        # Le client n'attend pas le pharmacien : on crée une demande, et l'outil n'est PAS exécuté.
+        # Rien n'est réservé ni annulé maintenant ; le pharmacien décidera plus tard (pharmacie.decider_demande).
+        reference = pharmacie.creer_demande(SESSION.client_id, action, contexte.tool_input)
+        etat["demandes_transmises"].append(reference)
+        etat["garde_fous"].append("validation_differee")
+        print(f"   📨 Demande {reference} transmise au pharmacien : le client sera notifié de sa décision.")
+        print("   " + "─" * 66, flush=True)
+        return False
     accepte, motif = demander_validation(action)
     print("   " + "─" * 66, flush=True)
     journal.audit("decision_pharmacien", client_id=SESSION.client_id, action=action,

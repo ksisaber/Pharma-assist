@@ -113,6 +113,10 @@ class LLMSimule(BaseLLM):
             if references and "reservation_effectuee" in texte and "true" in texte:
                 return self._final(f"Bonjour, votre réservation {references[-1]} a été enregistrée. "
                                    "Le paiement se fait au comptoir.")
+            demande = re.search(r"La demande (DEM-\d+) a été transmise", texte)
+            if demande:   # correction demandée par le garde-fou de sortie (validation différée)
+                return self._final(f"Bonjour, votre demande {demande.group(1)} est transmise au pharmacien, en "
+                                   "attente de sa validation. Vous serez notifié de sa décision.")
             if self.redacteur_menteur and not corrige:
                 return self._final("Bonjour, votre réservation a été enregistrée, à bientôt !")
             if corrige or "blocked by hook" in texte or "refus" in texte.lower():

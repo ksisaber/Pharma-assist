@@ -227,9 +227,34 @@ def creer_app(llm=None, llm_manager=None):
         attente["evenement"].set()
         return JSONResponse({"ok": True})
 
+    # --- Validation différée : écran du pharmacien et notifications du client ---------
+    async def demandes_pharmacien(requete):
+        statut = requete.query_params.get("statut") or None
+        return JSONResponse(pharmacie.demandes(statut))
+
+    async def decision_pharmacien(requete):
+        corps = await requete.json()
+        resultat = pharmacie.decider_demande(str(corps.get("reference", "")),
+                                             corps.get("accepte") is True,     # seul true vaut accord
+                                             str(corps.get("motif", "")))
+        return JSONResponse(resultat, status_code=200 if resultat["ok"] else 404)
+
+    async def notifications(requete):
+        client_id = requete.query_params.get("client", "")
+        if client_id not in pharmacie.clients():
+            return _erreur("Client inconnu.", 404)
+        return JSONResponse(pharmacie.notifications(client_id))
+
+    async def notifications_lues(requete):
+        corps = await requete.json()
+        if corps.get("client") not in pharmacie.clients():
+            return _erreur("Client inconnu.", 404)
+        return JSONResponse(pharmacie.marquer_notifications_lues(corps["client"]))
+
     async def message(requete):
         corps = await requete.json()
         client_id, mode = corps.get("client"), corps.get("mode", "route")
+        differee = corps.get("validation") == "differee"    # le client n'attend pas le pharmacien
         texte = str(corps.get("message", "")).strip()
         if client_id not in pharmacie.clients():
             return _erreur("Client inconnu.", 404)
@@ -249,6 +274,7 @@ def creer_app(llm=None, llm_manager=None):
                 assistant = etat.assistant(client_id, mode)
                 equipe.SESSION.client_id = client_id
                 equipe.SESSION.validation_auto = None
+                equipe.SESSION.validation_differee = differee
                 equipe.SESSION.validateur = lambda action: etat.demander_au_navigateur(action, file)
                 resultat = assistant.traiter(texte)
                 sys.stdout.flush()
@@ -259,6 +285,7 @@ def creer_app(llm=None, llm_manager=None):
             finally:
                 sys.stdout = console
                 equipe.SESSION.validateur = None
+                equipe.SESSION.validation_differee = False
                 file.put(None)
                 etat.verrou.release()
 
@@ -293,6 +320,10 @@ def creer_app(llm=None, llm_manager=None):
         Route("/api/evaluation", evaluation),
         Route("/api/validation", validation, methods=["POST"]),
         Route("/api/message", message, methods=["POST"]),
+        Route("/api/pharmacien/demandes", demandes_pharmacien),
+        Route("/api/pharmacien/decision", decision_pharmacien, methods=["POST"]),
+        Route("/api/notifications", notifications),
+        Route("/api/notifications/lues", notifications_lues, methods=["POST"]),
     ]
     origines = os.getenv("PHARMASSIST_ORIGINES", "http://localhost:3000,http://127.0.0.1:3000").split(",")
     app = Starlette(routes=routes, middleware=[

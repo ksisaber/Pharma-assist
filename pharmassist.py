@@ -78,7 +78,8 @@ class Assistant:
     def _garde_fou_sortie(self, etat):
         return garde_fous.creer_garde_fou_sortie(
             etat, self.client_id, self.autres_clients,
-            lambda: pharmacie.references_existantes(self.client_id))
+            lambda: pharmacie.references_existantes(self.client_id),
+            lambda: pharmacie.references_demandes(self.client_id))
 
     # --- traitement d'un message ---------------------------------------------------------
     def traiter(self, message):
