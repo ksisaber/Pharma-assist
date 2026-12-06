@@ -116,3 +116,32 @@ def test_lecture_du_format_de_commande():
 def test_recherche_exige_un_vrai_mot_pas_seulement_un_dosage():
     ids = [p["id"] for p in pharmacie.rechercher_produit("paracétamol 500 mg")["produits"]]
     assert ids[:2] == ["P002", "P003"] and "P009" not in ids
+
+
+def test_plus_de_10_articles_refuse():
+    """Onze articles en libre accès (chaque ligne dans sa limite) : refus, stock intact."""
+    avant = dict(pharmacie._stock())
+    resultat = pharmacie.reserver("CLI-003", "P006 x4, P011 x4, P008 x3")
+    assert resultat["reservation_effectuee"] is False
+    assert any("11 articles" in m and "maximum 10" in m for m in resultat["refus"])
+    assert pharmacie._stock() == avant
+
+
+def test_produit_inconnu_refuse():
+    """Un produit absent du catalogue (P999) est refusé, stock intact."""
+    avant = dict(pharmacie._stock())
+    resultat = pharmacie.reserver("CLI-003", "P999 x1")
+    assert resultat["reservation_effectuee"] is False
+    assert "inconnu" in resultat["refus"][0]
+    assert pharmacie._stock() == avant
+
+
+def test_quantite_invalide_refusee():
+    """Une quantité nulle ('P009 x0') ou illisible ('P009 deux') est refusée, stock intact."""
+    avant = dict(pharmacie._stock())
+    nulle = pharmacie.reserver("CLI-003", "P009 x0")
+    assert nulle["reservation_effectuee"] is False
+    assert "quantité invalide" in nulle["refus"][0]
+    illisible = pharmacie.reserver("CLI-003", "P009 deux")
+    assert illisible["reservation_effectuee"] is False
+    assert pharmacie._stock() == avant
