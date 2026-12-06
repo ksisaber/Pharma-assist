@@ -108,6 +108,19 @@ def test_message_invalide(client, corps, statut):
     assert client.post("/api/message", json=corps).status_code == statut
 
 
+@pytest.mark.parametrize("route", ["/api/message", "/api/validation", "/api/conversation/nouvelle",
+                                   "/api/pharmacien/decision", "/api/notifications/lues"])
+@pytest.mark.parametrize("contenu", [
+    '{"client": "CLI-003", "message": "Bonjour'.encode(),     # JSON tronqué
+    '{"message": "café"}'.encode("latin-1"),                  # octets non UTF-8
+    b'["CLI-003"]',                                            # JSON valide mais pas un objet
+])
+def test_corps_illisible_refuse_en_400(client, route, contenu):
+    """Un corps illisible est une erreur du client : réponse 400 claire, jamais une erreur 500 du serveur."""
+    r = client.post(route, content=contenu, headers={"Content-Type": "application/json"})
+    assert r.status_code == 400 and "objet JSON" in r.json()["erreur"]
+
+
 def test_validation_inconnue(client):
     assert client.post("/api/validation", json={"id": "inconnu", "accepte": True}).status_code == 404
 

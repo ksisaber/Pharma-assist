@@ -25,7 +25,7 @@ Toutes les données (produits, clients, ordonnances, pharmacies, adresses, prix)
 | ≥ 1 garde-fou + validation humaine | 3 couches de garde-fous (une quinzaine de protections) ; validation du pharmacien par hook `@before_tool_call` | `garde_fous.py`, `equipe.py` |
 | Données exclusivement fictives | Catalogue, clients, ordonnances, gardes : fictifs et signalés comme tels | `donnees/` |
 | Démonstration en direct | Scénario minuté avec plan B, **interface web** (Next.js) avec coulisses en direct | `DEMO.md`, `web/` |
-| Tests | 135 tests hors ligne (LLM simulé) + banc réel de 13 scénarios × 2 modes : 13/13 et 13/13 | `tests/`, `evaluer.py` |
+| Tests | 150 tests hors ligne (LLM simulé) + banc réel de 13 scénarios × 2 modes : 13/13 et 13/13 | `tests/`, `evaluer.py` |
 
 ---
 
@@ -126,7 +126,7 @@ cp .env.example .env                        # puis y mettre sa clé NVIDIA_API_K
 # 1. Construire les index FAISS (NVIDIA + secours local) — à faire avant la démo
 python indexer_documents.py
 
-# 2. Vérifier que tout fonctionne SANS clé API (135 tests, ~80 s)
+# 2. Vérifier que tout fonctionne SANS clé API (150 tests, ~85 s)
 python -m pytest tests -q
 
 # 3. Le chat en terminal
@@ -194,7 +194,7 @@ Outils sans LLM : `python pharmacie.py` (règles métier), `python rag.py` (rech
 | `web/` | Interface Next.js (présentation, démo en direct, évaluation, journal) |
 | `donnees/` | Catalogue (18 produits), clients et ordonnances, planning de garde — fictifs |
 | `documents/` | Corpus du RAG : 10 documents de la pharmacie — fictifs |
-| `tests/` | 135 tests, dont les bouts en bout et l'API web avec un LLM simulé (`llm_simule.py`) |
+| `tests/` | 150 tests, dont les bouts en bout et l'API web avec un LLM simulé (`llm_simule.py`) |
 | `DEMO.md` | Scénario de la démonstration en direct |
 | `journal/compte_rendu_tests.md` | Compte rendu des tests avec le vrai modèle : pannes, corrections, chiffres |
 

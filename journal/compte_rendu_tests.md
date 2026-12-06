@@ -178,7 +178,7 @@ décision, et l'absence de réponse vaut refus.
 
 ## 7. À vérifier soi-même avant la démo
 
-1. Depuis la racine du dépôt du cours, venv activé : `python -m pytest <projet>\tests -q` → **135 passed**.
+1. Depuis la racine du dépôt du cours, venv activé : `python -m pytest <projet>\tests -q` → **150 passed**.
 2. `python <projet>\indexer_documents.py` : les **deux** index construits.
 3. `python <projet>\rejouer_demo.py` la veille, puis **un seul** lancement le jour même (« 24/24 vérifications
    OK »). **Ne pas lancer de banc complet le jour de la démo** : le quota gratuit sature (429).
@@ -224,3 +224,10 @@ par le code. 12 tests (`tests/test_validation_differee.py`) : **135 passed**.
 Limite : le rédacteur ne connaît pas la référence `DEM-` avant le garde-fou, d'où une nouvelle tentative
 (environ un appel de plus) à chaque demande différée.
 
+
+## 10. Corps de requête illisible : 400 au lieu de 500
+
+Constat : un corps JSON mal encodé (octets latin-1 envoyés par `curl` depuis Git Bash) faisait répondre
+l'API par une erreur 500. Correction : toutes les routes POST lisent leur corps par une seule fonction
+(`_lire_corps`) qui refuse un JSON invalide, non UTF-8 ou qui n'est pas un objet, avec une réponse 400
+explicite. 15 tests (5 routes × 3 corps illisibles) : **150 passed**.

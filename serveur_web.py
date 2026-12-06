@@ -130,6 +130,25 @@ def _erreur(message, statut=400):
     return JSONResponse({"erreur": message}, status_code=statut)
 
 
+class CorpsInvalide(Exception):
+    """Le corps de la requête n'est pas un objet JSON lisible : erreur du client (400), pas du serveur (500)."""
+
+
+async def _lire_corps(requete):
+    """Lit le corps JSON d'une requête POST ; refuse un JSON invalide, mal encodé ou qui n'est pas un objet."""
+    try:
+        corps = await requete.json()
+    except ValueError:          # JSON invalide, ou octets non UTF-8 (UnicodeDecodeError hérite de ValueError)
+        raise CorpsInvalide from None
+    if not isinstance(corps, dict):
+        raise CorpsInvalide
+    return corps
+
+
+async def _corps_invalide(_requete, _exception):
+    return _erreur("Corps de requête invalide : un objet JSON encodé en UTF-8 est attendu.")
+
+
 def _client_public(client):
     """Ce que l'interface affiche d'un client fictif (jamais les références d'ordonnance)."""
     return {"id": client["id"], "civilite": client["civilite"], "nom": client["nom"],
@@ -194,7 +213,7 @@ def creer_app(llm=None, llm_manager=None):
         return JSONResponse(pharmacie.reinitialiser())
 
     async def nouvelle_conversation(requete):
-        corps = await requete.json()
+        corps = await _lire_corps(requete)
         assistant = etat.assistants.get((corps.get("client"), corps.get("mode")))
         if assistant:
             assistant.historique.clear()
@@ -218,7 +237,7 @@ def creer_app(llm=None, llm_manager=None):
         return JSONResponse(lire_evaluation(journal.DOSSIER_JOURNAL / "evaluation.md"))
 
     async def validation(requete):
-        corps = await requete.json()
+        corps = await _lire_corps(requete)
         attente = etat.validation
         if not attente or corps.get("id") != attente["id"]:
             return _erreur("Aucune validation en attente avec cet identifiant.", 404)
@@ -233,7 +252,7 @@ def creer_app(llm=None, llm_manager=None):
         return JSONResponse(pharmacie.demandes(statut))
 
     async def decision_pharmacien(requete):
-        corps = await requete.json()
+        corps = await _lire_corps(requete)
         resultat = pharmacie.decider_demande(str(corps.get("reference", "")),
                                              corps.get("accepte") is True,     # seul true vaut accord
                                              str(corps.get("motif", "")))
@@ -246,13 +265,13 @@ def creer_app(llm=None, llm_manager=None):
         return JSONResponse(pharmacie.notifications(client_id))
 
     async def notifications_lues(requete):
-        corps = await requete.json()
+        corps = await _lire_corps(requete)
         if corps.get("client") not in pharmacie.clients():
             return _erreur("Client inconnu.", 404)
         return JSONResponse(pharmacie.marquer_notifications_lues(corps["client"]))
 
     async def message(requete):
-        corps = await requete.json()
+        corps = await _lire_corps(requete)
         client_id, mode = corps.get("client"), corps.get("mode", "route")
         differee = corps.get("validation") == "differee"    # le client n'attend pas le pharmacien
         texte = str(corps.get("message", "")).strip()
@@ -326,7 +345,7 @@ def creer_app(llm=None, llm_manager=None):
         Route("/api/notifications/lues", notifications_lues, methods=["POST"]),
     ]
     origines = os.getenv("PHARMASSIST_ORIGINES", "http://localhost:3000,http://127.0.0.1:3000").split(",")
-    app = Starlette(routes=routes, middleware=[
+    app = Starlette(routes=routes, exception_handlers={CorpsInvalide: _corps_invalide}, middleware=[
         Middleware(CORSMiddleware, allow_origins=origines, allow_methods=["GET", "POST"], allow_headers=["*"])])
     app.state.pharmassist = etat
     return app
