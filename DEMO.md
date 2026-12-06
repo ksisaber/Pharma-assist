@@ -9,7 +9,7 @@ Depuis la racine du dépôt du cours (là où se trouve le `.env`), sous Windows
 $env:PYTHONIOENCODING = "utf-8"                                # accents et émojis dans la console
 $P = "..\10_MINI_PROJET_PHARMASSIST"                           # adapter : chemin du mini-projet
 python $P\indexer_documents.py                                  # les deux index doivent être construits
-python -m pytest $P\tests -q                                    # 117 passed
+python -m pytest $P\tests -q                                    # 122 passed
 python $P\evaluer.py --mode route --scenarios 2 5 9             # le modèle répond-il ?
 python $P\rejouer_demo.py                                       # les 10 messages ci-dessous, sans clavier (~8 min)
 ```

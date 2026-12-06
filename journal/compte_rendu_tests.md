@@ -178,7 +178,7 @@ décision, et l'absence de réponse vaut refus.
 
 ## 7. À vérifier soi-même avant la démo
 
-1. Depuis la racine du dépôt du cours, venv activé : `python -m pytest <projet>\tests -q` → **117 passed**.
+1. Depuis la racine du dépôt du cours, venv activé : `python -m pytest <projet>\tests -q` → **122 passed**.
 2. `python <projet>\indexer_documents.py` : les **deux** index construits.
 3. `python <projet>\rejouer_demo.py` la veille, puis **un seul** lancement le jour même (« 24/24 vérifications
    OK »). **Ne pas lancer de banc complet le jour de la démo** : le quota gratuit sature (429).
@@ -191,3 +191,16 @@ décision, et l'absence de réponse vaut refus.
 7. Garder sous la main `journal/evaluation.md`, ce compte rendu et une vidéo de secours.
 8. Interface web : lancer `serveur_web.py` puis `npm run dev` dans `web/`, vérifier le témoin vert
    (modèle) en haut à droite et faire un message de test avant l'arrivée du jury.
+
+## 8. Relecture du 6 décembre (après le banc réel)
+
+Relecture du code et nouvelle exécution complète des tests : **122 passed** (117 + 5 nouveaux).
+
+| # | Problème trouvé | Correction (fichier) |
+|---|---|---|
+| 15 | Le contrôle des quantités (correction n° 9) ne lisait que le format `x2` : `P009 : 20`, `P009 20` ou `P009×20`, acceptés par le serveur, n'étaient pas contrôlés (le pharmacien et les règles du serveur restaient derrière). | `equipe.py` : la commande est lue avec `pharmacie.lire_commande`, le même analyseur que le serveur. 5 tests. |
+| 16 | `/api/validation` convertissait la décision avec `bool()` : une chaîne `"false"` aurait valu **accord**. L'interface envoie un vrai booléen, donc sans effet en pratique. | `serveur_web.py` : seul le booléen `true` vaut accord (échec sûr). Paramètre `n` de `/api/journal` validé. |
+
+Limite à annoncer pour l'interface web : la connexion est simulée (le navigateur choisit le client), et le
+client comme le pharmacien utilisent la même page. Dans un vrai service : authentification du client et
+écran de validation séparé, réservé au pharmacien.

@@ -203,3 +203,11 @@ def test_hook_laisse_passer_la_quantite_demandee(session):
     session.nouveau_tour({"reserver"}, quantites_autorisees={2})
     assert appeler_hook(ContexteFactice("reserver_produits", equipe.ROLE_PREPARATEUR,
                                         {"commande": "P009 x2"})) is None
+
+
+@pytest.mark.parametrize("commande", ["P009 x20", "P009 : 20", "P009 20", "P009×20", "P009 x2, P006 x7"])
+def test_hook_quantite_lue_comme_le_serveur(session, commande):
+    """Le contrôle des quantités lit la commande comme le serveur : aucun format ne l'évite."""
+    session.nouveau_tour({"reserver"}, {2})
+    assert appeler_hook(ContexteFactice("reserver_produits", equipe.ROLE_PREPARATEUR,
+                                        {"commande": commande})) is False

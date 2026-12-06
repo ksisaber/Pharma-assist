@@ -161,9 +161,10 @@ def controle_avant_outil(contexte):
     # Contrôle d'intention sur les quantités : constaté avec le vrai modèle, le préparateur avait
     # réservé 2 boîtes « pour respecter le maximum » alors que le client en demandait 3.
     if action == "reserver" and etat.get("quantites_autorisees"):
-        commande = str(contexte.tool_input.get("commande", ""))
-        hors_demande = [int(q) for q in re.findall(r"x\s*(\d+)", commande)
-                        if int(q) not in etat["quantites_autorisees"]]
+        # Lecture avec le MÊME analyseur que le serveur : sinon « P009 : 20 » ou « P009 20 »
+        # (formats acceptés par pharmacie.lire_commande) échappaient au contrôle.
+        lignes = pharmacie.lire_commande(contexte.tool_input.get("commande", ""))
+        hors_demande = [q for _, q in lignes if q not in etat["quantites_autorisees"]]
         if hors_demande:
             return bloquer(f"quantité {hors_demande} différente de celle demandée par le client "
                            f"{sorted(etat['quantites_autorisees'])}", "action_bloquee_quantite")

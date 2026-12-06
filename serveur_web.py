@@ -201,7 +201,8 @@ def creer_app(llm=None, llm_manager=None):
         return JSONResponse({"ok": True})
 
     async def journal_recent(requete):
-        n = min(int(requete.query_params.get("n", 50)), 500)
+        n = requete.query_params.get("n", "50")
+        n = min(int(n), 500) if n.isdigit() else 50
         audit = []
         if journal.FICHIER_AUDIT.exists():
             lignes = journal.FICHIER_AUDIT.read_text(encoding="utf-8").splitlines()[-n:]
@@ -221,7 +222,7 @@ def creer_app(llm=None, llm_manager=None):
         attente = etat.validation
         if not attente or corps.get("id") != attente["id"]:
             return _erreur("Aucune validation en attente avec cet identifiant.", 404)
-        attente["accepte"] = bool(corps.get("accepte"))
+        attente["accepte"] = corps.get("accepte") is True     # seul le booléen true vaut accord (échec sûr)
         attente["motif"] = str(corps.get("motif", ""))[:200]
         attente["evenement"].set()
         return JSONResponse({"ok": True})
